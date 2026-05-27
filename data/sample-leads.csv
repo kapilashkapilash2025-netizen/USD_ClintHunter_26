@@ -1,0 +1,11 @@
+businessName,category,country,city,websiteUrl,instagramUrl,email,phone,whatsapp,notes
+The Rustic Table,Restaurant,United States,Chicago IL,https://rustictable.example.com,https://instagram.com/rustictable,info@rustictable.example.com,+1 312 555 0101,,No online ordering system
+Zen Garden Spa,Spa,Australia,Melbourne,https://zengarden.example.com.au,https://instagram.com/zengardenspa,hello@zengarden.example.com.au,+61 3 9876 5432,,No booking system
+Peak Performance Gym,Gym,Canada,Vancouver BC,https://peakgym.example.ca,,coach@peakgym.example.ca,+1 604 555 0200,,No membership signup page
+Dr. Sofia Clinic,Clinic,United Kingdom,London,,https://instagram.com/drsofiaclinic,appointments@drsofiaclinic.example.co.uk,+44 20 7123 4567,,No appointment booking
+Sunrise Hotel,Hotel,New Zealand,Queenstown,https://sunrisehotel.example.co.nz,,reservations@sunrise.example.co.nz,+64 3 441 0100,,No direct booking system
+Amsterdam Digital Agency,Agency,Netherlands,Amsterdam,https://amsdigital.example.nl,https://instagram.com/amsdigital,hello@amsdigital.example.nl,,,Looking for web dev subcontractors
+SwissAlp Events,Event Organizer,Switzerland,Zurich,https://swissalp.example.ch,,events@swissalp.example.ch,+41 44 123 45 67,,Needs event result dashboard
+TechStart SG,Startup,Singapore,Singapore,https://techstart.example.sg,https://instagram.com/techstart_sg,founder@techstart.example.sg,,,MVP development needed
+Desert Bloom Spa,Spa,United Arab Emirates,Abu Dhabi,,https://instagram.com/desertbloom_ae,info@desertbloom.example.ae,,+971 50 987 6543,Only on Instagram
+Nordic Bites,Restaurant,Sweden,Stockholm,,https://instagram.com/nordicbites_se,hello@nordicbites.example.se,+46 8 123 4567,,No website at all

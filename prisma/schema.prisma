@@ -1,0 +1,488 @@
+// USD Client Hunter AI - Prisma Schema
+// SQLite for local dev, PostgreSQL-ready for production
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Lead {
+  id                    String    @id @default(cuid())
+
+  // Business Info
+  businessName          String
+  contactPerson         String?
+  category              String
+  country               String
+  city                  String?
+
+  // Contact URLs
+  websiteUrl            String?
+  instagramUrl          String?
+  facebookUrl           String?
+  linkedinUrl           String?
+  redditUrl             String?
+  upworkUrl             String?
+
+  // Direct Contact
+  email                 String?
+  phone                 String?
+  whatsapp              String?
+
+  // Source
+  source                String
+  sourceUrl             String?
+
+  // Website Analysis
+  hasWebsite            Boolean   @default(false)
+  websiteQuality        String?
+  mobileFriendly        Boolean?
+  hasBookingSystem      Boolean   @default(false)
+  hasOnlineOrdering     Boolean   @default(false)
+  hasWhatsAppButton     Boolean   @default(false)
+  hasContactForm        Boolean   @default(false)
+  hasGoogleMaps         Boolean   @default(false)
+  hasClearPricing       Boolean   @default(false)
+  hasOldDesign          Boolean   @default(false)
+  hasHttps              Boolean   @default(false)
+  hasSocialLinks        Boolean   @default(false)
+  hasClearCTA           Boolean   @default(false)
+  loadSpeed             String?
+  detectedProblems      String?
+
+  // AI Analysis
+  recommendedService    String?
+  estimatedBudgetMin    Int?
+  estimatedBudgetMax    Int?
+  pitchAngle            String?
+  riskLevel             String?
+  needDescription       String?
+  whyTheyNeedHelp       String?
+  bestPitchAngle        String?
+  leadScoreExplanation  String?
+  recommendedAction     String?
+
+  // Scores (0-100)
+  leadScore             Int       @default(0)
+  usdPotentialScore     Int       @default(0)
+  urgencyScore          Int       @default(0)
+  leadClassification    String?
+
+  // Message Drafts
+  messageDraftInstagram String?
+  messageDraftEmail     String?
+  messageDraftWhatsApp  String?
+  messageDraftLinkedIn  String?
+  followUpMessage1      String?
+  followUpMessage2      String?
+  followUpMessage3      String?
+  proposalDraft         String?
+
+  // Pipeline
+  status                String    @default("new_lead")
+  followUpDate          DateTime?
+  lastContactedAt       DateTime?
+  notes                 String?
+  isArchived            Boolean   @default(false)
+
+  // ── Email Outreach Fields (new) ──────────────────────────────────────
+  emailStatus           String?   @default("none")
+  // none | draft_ready | approved | sent | replied | interested
+  // not_interested | follow_up_due | bounced | do_not_contact
+
+  lastEmailSentAt       DateTime?
+  followUpDueAt         DateTime?
+  replyStatus           String?   // asked_price | asked_demo | interested | not_interested | later | needs_info
+  replySummary          String?
+  interestedLevel       String?   // high | medium | low
+  doNotContact          Boolean   @default(false)
+  // ─────────────────────────────────────────────────────────────────────
+
+  // Metadata
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  // Relations
+  activities            Activity[]
+  proposals             Proposal[]
+  emailDrafts           EmailDraft[]
+  emailReplies          EmailReply[]
+  outreachReplies       OutreachReply[]
+  followUpTasks         FollowUpTask[]
+  // Phase 8 — follow-up sequence system
+  outreachFollowUps     OutreachFollowUp[]
+  leadReplies           LeadReply[]
+  contactState          LeadContactState?
+
+  @@index([status])
+  @@index([country])
+  @@index([category])
+  @@index([leadScore])
+  @@index([leadClassification])
+  @@index([emailStatus])
+  @@index([createdAt])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type      String
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([leadId])
+}
+
+model Proposal {
+  id              String   @id @default(cuid())
+  leadId          String
+  lead            Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  clientName      String
+  problemSummary  String
+  solution        String
+  deliverables    String
+  timeline        String
+  priceMin        Int
+  priceMax        Int
+  packageName     String
+  paymentTerms    String?
+  nextSteps       String?
+  status          String   @default("draft")
+  sentAt          DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([leadId])
+  @@index([status])
+}
+
+// ── Email Outreach Models ───────────────────────────────────────────────────
+
+model EmailDraft {
+  id              String    @id @default(cuid())
+  leadId          String
+  lead            Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  // Content
+  subject         String
+  body            String    // full personalized HTML/text body
+  bodyText        String?   // plain-text version
+  isFollowUp      Boolean   @default(false)
+  followUpNumber  Int?      // 1 = day-2 follow-up, 2 = day-5 follow-up
+  sequence        Int       @default(1) // 1=initial, 2=followup1, 3=followup2
+
+  // Outreach metadata (Phase 7)
+  channel         String    @default("email")  // email | whatsapp | linkedin
+  version         Int       @default(1)        // incremented on regenerate
+  qualityScore    Int       @default(0)        // 0–100 quality validation score
+  isDemoLead      Boolean   @default(false)    // true for seeded/test leads
+
+  // Approval workflow
+  approvalStatus  String    @default("pending")
+  // pending | approved | skipped | sent | replied | not_interested | invalid | failed
+
+  approvedAt      DateTime?
+  approvedBy      String?   @default("manual")
+  skippedReason   String?
+
+  // Send tracking
+  sentAt          DateTime?
+  sentVia         String?   // "resend" | "sendgrid" | "gmail" | "mailgun"
+  messageId       String?   // provider message ID for reply tracking
+  gmailThreadId   String?   // Gmail thread ID for reply tracking
+  providerResponse String?  // JSON
+
+  // Safety checks (all must pass before send)
+  checkHasEmail   Boolean   @default(false)
+  checkPersonalized Boolean @default(false)
+  checkNotDuplicate Boolean @default(false)
+  checkDailyLimit Boolean   @default(false)
+  checkLeadQuality Boolean  @default(false)
+  allChecksPass   Boolean   @default(false)
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  outreachReplies OutreachReply[]
+
+  @@index([leadId])
+  @@index([approvalStatus])
+  @@index([sentAt])
+}
+
+model EmailReply {
+  id              String    @id @default(cuid())
+  leadId          String
+  lead            Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  draftId         String?
+
+  // Reply content
+  fromEmail       String?
+  fromName        String?
+  subject         String?
+  body            String
+  receivedAt      DateTime  @default(now())
+
+  // AI classification
+  classification  String?
+  // asked_price | asked_demo | interested | not_interested | later | needs_info | auto_reply
+  classificationConfidence Int? // 0-100
+  summary         String?
+
+  // Action tracking
+  actionTaken     String?   // prepare_demo | prepare_proposal | ask_requirements | schedule_call | mark_not_interested | follow_up_later
+  actionNotes     String?
+  isProcessed     Boolean   @default(false)
+
+  // Gmail data
+  gmailMessageId  String?
+  gmailThreadId   String?
+
+  createdAt       DateTime  @default(now())
+
+  @@index([leadId])
+  @@index([classification])
+  @@index([isProcessed])
+}
+
+model FollowUpTask {
+  id              String    @id @default(cuid())
+  leadId          String
+  lead            Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  taskType        String
+  // prepare_demo | prepare_proposal | ask_requirements | schedule_call
+  // send_followup | review_reply | mark_won | mark_lost
+
+  title           String
+  description     String?
+  dueDate         DateTime?
+  priority        String    @default("medium") // high | medium | low
+  status          String    @default("pending") // pending | in_progress | done | skipped
+  linkedDraftId   String?
+
+  completedAt     DateTime?
+  notes           String?
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([leadId])
+  @@index([status])
+  @@index([dueDate])
+}
+
+// ── Phase 5: OutreachReply — tracks replies to specific sent email threads ──
+
+model OutreachReply {
+  id              String     @id @default(cuid())
+
+  // Relations
+  outreachDraftId String
+  outreachDraft   EmailDraft @relation(fields: [outreachDraftId], references: [id], onDelete: Cascade)
+  leadId          String
+  lead            Lead       @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  // Gmail data (polled from known thread only)
+  gmailMessageId  String?
+  gmailThreadId   String?
+
+  // Reply content
+  fromEmail       String?
+  fromName        String?
+  subject         String?
+  snippet         String?    // first ~200 chars of reply
+  body            String?    // full reply body
+
+  // Classification
+  classification  String?
+  // INTERESTED | ASKED_QUESTION | NOT_INTERESTED | DO_NOT_CONTACT | AUTO_REPLY | UNKNOWN
+  classifiedAt    DateTime?
+
+  // Action tracking
+  isProcessed     Boolean    @default(false)
+  processedAt     DateTime?
+  actionTaken     String?    // prepared_followup | marked_dnc | scheduled_call | noted | skipped
+
+  receivedAt      DateTime   @default(now())
+  createdAt       DateTime   @default(now())
+
+  @@index([outreachDraftId])
+  @@index([leadId])
+  @@index([classification])
+  @@index([gmailThreadId])
+  @@index([isProcessed])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+model OutreachSettings {
+  id              String   @id @default(cuid())
+  // Email Provider
+  provider        String   @default("resend") // resend | sendgrid | mailgun | gmail
+  apiKey          String?  // stored encrypted ideally, but env var preferred
+  gmailRefreshToken String?
+  fromEmail       String?
+  fromName        String?
+  replyToEmail    String?
+  emailSignature  String?
+
+  // Limits
+  dailySendLimit  Int      @default(20)
+  minGapMinutes   Int      @default(5) // min minutes between sends
+  sendBetween     String   @default("09:00-18:00") // safe sending window
+
+  // Compliance
+  complianceFooter String  @default("If this is not relevant, please reply 'not interested' and I won't follow up.")
+  unsubscribeText  String  @default("Reply 'unsubscribe' to be removed from my list.")
+
+  // Tracking
+  totalSentToday  Int      @default(0)
+  lastResetDate   String?  // YYYY-MM-DD when count was reset
+
+  updatedAt       DateTime @updatedAt
+}
+
+model DailyOutreachReport {
+  id                  String   @id @default(cuid())
+  date                String   @unique
+  draftsCreated       Int      @default(0)
+  draftsApproved      Int      @default(0)
+  emailsSent          Int      @default(0)
+  repliesReceived     Int      @default(0)
+  interestedReplies   Int      @default(0)
+  followUpsDue        Int      @default(0)
+  notInterested       Int      @default(0)
+  bounced             Int      @default(0)
+  potentialRevenue    Int      @default(0)
+  topOpportunities    String?  // JSON
+  reportMarkdown      String?
+  createdAt           DateTime @default(now())
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+model DailyReport {
+  id                    String   @id @default(cuid())
+  date                  String   @unique
+  totalLeads            Int      @default(0)
+  totalAnalyzed         Int      @default(0)
+  hotLeads              Int      @default(0)
+  goodLeads             Int      @default(0)
+  messagesReady         Int      @default(0)
+  followUpsDue          Int      @default(0)
+  repliesReceived       Int      @default(0)
+  proposalsSent         Int      @default(0)
+  clientsWon            Int      @default(0)
+  potentialRevenue      Int      @default(0)
+  actualRevenue         Int      @default(0)
+  top3Opportunities     String?
+  reportMarkdown        String?
+  createdAt             DateTime @default(now())
+}
+
+model Settings {
+  id                    String   @id @default(cuid())
+  key                   String   @unique
+  value                 String
+  updatedAt             DateTime @updatedAt
+}
+
+// ── Phase 8: Follow-up Sequence System ────────────────────────────────────────
+
+model OutreachFollowUp {
+  id              String    @id @default(cuid())
+  leadId          String
+  lead            Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  // Linked draft (set after draft is generated)
+  draftId         String?   // EmailDraft.id once generated
+
+  // Sequence position: 2 = follow-up 1, 3 = follow-up 2, 4 = final
+  sequenceNumber  Int
+
+  // Draft content (copied here for tracking; canonical copy in EmailDraft)
+  subject         String?
+  body            String?
+  bodyText        String?
+
+  // Lifecycle
+  status          String    @default("scheduled")
+  // scheduled | pending | approved | sent | replied | skipped | cancelled
+
+  scheduledFor    DateTime  // date the follow-up becomes due
+  sentAt          DateTime?
+  repliedAt       DateTime?
+  approvedAt      DateTime?
+  skippedReason   String?
+
+  // Metadata
+  channel         String    @default("email")
+  isDemoLead      Boolean   @default(false)
+  qualityScore    Int       @default(0)
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([leadId])
+  @@index([status])
+  @@index([scheduledFor])
+}
+
+model LeadReply {
+  id              String    @id @default(cuid())
+  leadId          String
+  lead            Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  // Which message they replied to (both optional)
+  draftId         String?   // EmailDraft.id
+  followUpId      String?   // OutreachFollowUp.id
+
+  // Classification
+  replyType       String
+  // interested | maybe_later | not_interested | question | invalid
+
+  replyText       String?
+  notes           String?
+
+  // Channel the reply came through
+  source          String    @default("manual")
+  // manual | email | whatsapp | linkedin
+
+  createdAt       DateTime  @default(now())
+
+  @@index([leadId])
+  @@index([replyType])
+  @@index([createdAt])
+}
+
+model LeadContactState {
+  id              String    @id @default(cuid())
+  leadId          String    @unique
+  lead            Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  currentStatus   String    @default("new")
+  // new | drafted | approved | sent | follow_up_due
+  // replied_interested | replied_maybe_later | not_interested
+  // do_not_contact | closed
+
+  lastContactedAt DateTime?
+  nextFollowUpAt  DateTime?
+  followUpCount   Int       @default(0)
+  maxFollowUps    Int       @default(3)
+
+  doNotContact    Boolean   @default(false)
+  stopReason      String?   // why follow-ups were stopped
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([currentStatus])
+  @@index([nextFollowUpAt])
+  @@index([doNotContact])
+}
